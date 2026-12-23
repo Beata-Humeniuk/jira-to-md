@@ -9,14 +9,18 @@ provide. No Jira addresses are built into the code.
 
 ## Setup
 
-Add your credentials in the extension settings:
+Run **Jira: Set Token** and paste your token:
 
-- **Cloud:** set `jiraToMd.token` to an
-  [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens)
-  and `jiraToMd.email` to your Atlassian account e-mail. The same API token
-  works for Confluence to Markdown.
-- **Server/Data Center:** set `jiraToMd.token` to a Personal Access Token from
-  your Jira profile.
+- **Cloud:** an
+  [Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens).
+  Also set `jiraToMd.email` in the settings to your Atlassian account e-mail.
+  The same API token works for Confluence to Markdown.
+- **Server/Data Center:** a Personal Access Token from your Jira profile.
+
+The token is kept in VS Code's secure storage, encrypted with your system
+keychain. It is not written to `settings.json` and Settings Sync does not copy
+it, so set it once on each computer. To replace it, run the command again; to
+remove it, run the command and leave the field empty.
 
 You do not need to configure an instance address. The extension reads the host
 and context path from each link, so you can work with multiple instances.
@@ -162,14 +166,13 @@ the Markdown that survives a round trip.
 
 | Setting | Default | Purpose |
 |---|---|---|
-| `jiraToMd.token` | — | API token (Cloud) or Personal Access Token (Server/DC), for all instances. |
+| `jiraToMd.token` | — | Deprecated, use **Jira: Set Token**. A token in the user settings is moved to secure storage automatically. One in workspace settings still works and wins over the stored token, but stays in plain text. |
 | `jiraToMd.email` | — | Atlassian account e-mail. Cloud only. |
 | `jiraToMd.downloadFolder` | — | Where to save issues. Empty = the active file's folder. Relative paths start at the workspace root; `~` and absolute paths work too. |
 | `jiraToMd.askSubfolder` | `false` | Ask for an optional subfolder of the download folder, e.g. `services/account`. |
 | `jiraToMd.sync` | all checked | What Publish sends and Pull and Download bring back: summary, description, comments, files. See [What is synced](#what-is-synced). |
 | `jiraToMd.descriptionFormat` | `html` | How Publish writes the description: `html` for fields edited in a rich-text editor, `wiki` for the standard Jira wiki markup, `auto` to follow the issue's current format. |
 
-The token is stored in VS Code settings, which may be synced or shared.
 Restricted Mode is supported.
 
 ## API for other extensions

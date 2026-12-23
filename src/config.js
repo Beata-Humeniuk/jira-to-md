@@ -62,6 +62,15 @@ function configuredToken() {
   return token || null;
 }
 
+function userToken() {
+  const found = settings().inspect('token');
+  return String((found && found.globalValue) || '').trim();
+}
+
+async function removeUserToken() {
+  await settings().update('token', undefined, vscode.ConfigurationTarget.Global);
+}
+
 function configuredEmail() {
   return settings().get('email') || '';
 }
@@ -71,4 +80,7 @@ function descriptionFormat() {
   return value === 'wiki' || value === 'auto' ? value : 'html';
 }
 
-module.exports = { downloadFolderUri, packageRootUri, syncParts, askSubfolder, configuredToken, configuredEmail, descriptionFormat };
+module.exports = {
+  downloadFolderUri, packageRootUri, syncParts, askSubfolder, configuredToken, userToken, removeUserToken,
+  configuredEmail, descriptionFormat
+};

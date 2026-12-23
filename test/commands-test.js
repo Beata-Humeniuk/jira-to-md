@@ -8,6 +8,10 @@ const answers = {};
 const drawnSources = [];
 const panels = { opened: 0, disposed: 0 };
 let settings = {};
+let workspaceSettings = {};
+let updateError = null;
+const secrets = new Map();
+const inputs = [];
 let folderSettings = {};
 let routes = [];
 let docs = [];
@@ -52,6 +56,7 @@ const vscodeStub = {
   WorkspaceEdit,
   ProgressLocation: { Notification: 15 },
   FileType: { File: 1, Directory: 2 },
+  ConfigurationTarget: { Global: 1 },
   ViewColumn: { Beside: -2 },
   window: {
     // Draws a diagram as the bytes "PNG:<source>"; a source containing "broken" fails like a Mermaid syntax error.
@@ -78,9 +83,9 @@ const vscodeStub = {
     },
     activeTextEditor: null,
     showInformationMessage: (message) => { info.push(message); },
-    showErrorMessage: (message) => { errors.push(message); },
+    showErrorMessage: (message) => { errors.push(message); return answers.error; },
     showWarningMessage: async (message) => { warnings.push(message); return answers.warning; },
-    showInputBox: async () => answers.input,
+    showInputBox: async (options) => { inputs.push(options); return answers.input; },
     showQuickPick: async (items) => answers.pick(items),
     showTextDocument: async () => {},
     withProgress: (options, task) => task()
@@ -102,7 +107,13 @@ const vscodeStub = {
     },
     asRelativePath: (target) => target.path.replace(/^\/w\//, ''),
     getConfiguration: (section, resource) => ({
-      get: (key) => Object.assign({ token: 'T', email: 'a@b.com' }, settings, resource ? folderSettings : {})[key]
+      get: (key) => Object.assign({ email: 'a@b.com' }, settings, workspaceSettings, resource ? folderSettings : {})[key],
+      inspect: (key) => ({ globalValue: settings[key], workspaceValue: workspaceSettings[key] }),
+      update: async (key, value, target) => {
+        if (updateError) throw updateError;
+        assert(target === 1 && value === undefined, 'only user settings are cleared');
+        delete settings[key];
+      }
     }),
     fs: {
       stat: async (target) => {
@@ -163,6 +174,7 @@ const { fetchIssueCommand } = require('../src/fetchCommand');
 const { pullIssueCommand } = require('../src/pullCommand');
 const { publishIssueCommand } = require('../src/publishCommand');
 const parseFrontMatterOf = (text) => require('../src/frontMatter').parseFrontMatter(text).body;
+const { initCredentials, setTokenCommand } = require('../src/credentials');
 const { handlePreviewUri } = require('../src/previewActions');
 
 function reset() {
@@ -175,6 +187,12 @@ function reset() {
   docs = [];
   settings = { downloadFolder: 'jira', descriptionFormat: 'wiki' };
   folderSettings = {};
+  workspaceSettings = {};
+  updateError = null;
+  inputs.length = 0;
+  secrets.clear();
+  secrets.set('jiraToMd.token', 'T');
+  answers.error = undefined;
   vscodeStub.window.activeTextEditor = null;
   answers.input = undefined;
   answers.warning = undefined;
@@ -211,7 +229,71 @@ function epicRoutes() {
   ];
 }
 
+const context = {
+  secrets: {
+    get: async (key) => secrets.get(key),
+    store: async (key, value) => { secrets.set(key, value); },
+    delete: async (key) => { secrets.delete(key); }
+  }
+};
+
+const sentAuth = () => sent.map((r) => r.headers.Authorization);
+const basic = (token) => 'Basic ' + Buffer.from('a@b.com:' + token).toString('base64');
+
+async function tokenTests() {
+  const FILE = '/w/jira/PROJ-2.md';
+  const pull = async () => {
+    disk.set(FILE, '---\njira:\n  url: ' + SITE + '/browse/PROJ-2\n  updated: ' + STORY.fields.updated + '\n---\n\n# X\n');
+    routes = [{ match: '/rest/api/2/issue/PROJ-2?', body: STORY }];
+    await pullIssueCommand(uri(FILE));
+  };
+
+  reset();
+  settings.token = ' OLD ';
+  await Promise.all([initCredentials(context), pull()]);
+  assert(secrets.get('jiraToMd.token') === 'OLD' && !('token' in settings), 'a token in the user settings moves to secure storage');
+  assert(info.filter((m) => m.includes('moved')).length === 1, 'the move is reported once, got: ' + info.join(' | '));
+  assert(sentAuth().length && sentAuth().every((a) => a === basic('OLD')), 'the moved token is used');
+  assert(!info.concat(errors, warnings).some((m) => m.includes('OLD')), 'messages never show the token');
+
+  reset();
+  settings.token = 'OLD';
+  updateError = new Error('settings.json is read-only');
+  await pull();
+  assert(warnings.length === 1 && warnings[0].includes('read-only') && settings.token === 'OLD', 'a failed move is reported');
+  assert(sentAuth().length && sentAuth().every((a) => a === basic('OLD')), 'and the token still works');
+
+  reset();
+  workspaceSettings.token = 'WS';
+  await pull();
+  assert(sentAuth().length && sentAuth().every((a) => a === basic('WS')), 'a workspace token wins over the stored one');
+  assert(secrets.get('jiraToMd.token') === 'T' && workspaceSettings.token === 'WS', 'and is not moved');
+
+  reset();
+  secrets.clear();
+  await pull();
+  assert(errors.length === 1 && errors[0].includes('No Jira token') && !sent.length && !inputs.length, 'nothing is sent without a token');
+
+  reset();
+  secrets.clear();
+  answers.error = 'Set Token';
+  answers.input = ' NEW ';
+  await pull();
+  assert(inputs[0].password === true, 'the token is typed into a password field');
+  assert(secrets.get('jiraToMd.token') === 'NEW' && sentAuth()[0] === basic('NEW'), 'a token typed on demand is stored and used');
+
+  reset();
+  await setTokenCommand();
+  assert(secrets.get('jiraToMd.token') === 'T' && !info.length, 'cancelling keeps the stored token');
+  answers.input = '';
+  await setTokenCommand();
+  assert(!secrets.has('jiraToMd.token'), 'an empty field removes the stored token');
+}
+
 async function main() {
+  await initCredentials(context);
+  await tokenTests();
+
   reset();
   routes = epicRoutes();
   answers.input = SITE + '/browse/PROJ-1';

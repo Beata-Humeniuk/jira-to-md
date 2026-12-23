@@ -30,7 +30,7 @@ is all that is needed.
 
 The extension connects **only** to the Jira host taken from a link the
 user pastes, sends no telemetry, and makes no other network requests. The
-token is read from VS Code settings and sent only to that host as an
-`Authorization` header. Anything
-contradicting that — a request to another host, token data written anywhere
-else — is a security bug; please report it.
+token is kept in VS Code's secure storage (or, if you put it there, in
+workspace settings) and sent only to that host as an `Authorization` header.
+Anything contradicting that — a request to another host, token data written
+anywhere else — is a security bug; please report it.

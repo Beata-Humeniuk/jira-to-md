@@ -2,7 +2,7 @@
   "name": "jira-to-md",
   "displayName": "Jira to Markdown",
   "description": "Download Jira issues and whole epics as Markdown files, edit them in VS Code, and publish them back to Jira.",
-  "version": "1.6.3",
+  "version": "1.7.0",
   "publisher": "beatahumeniuk",
   "license": "MIT",
   "author": {
@@ -55,6 +55,11 @@
         "command": "jiraToMd.pullIssue",
         "title": "Pull Issue",
         "category": "Jira"
+      },
+      {
+        "command": "jiraToMd.setToken",
+        "title": "Set Token",
+        "category": "Jira"
       }
     ],
     "markdown.markdownItPlugins": true,
@@ -67,7 +72,9 @@
         "jiraToMd.token": {
           "type": "string",
           "default": "",
-          "description": "API token (Cloud) or Personal Access Token (Server/DC)."
+          "ignoreSync": true,
+          "description": "API token (Cloud) or Personal Access Token (Server/DC).",
+          "deprecationMessage": "Run \"Jira: Set Token\" instead: it keeps the token in VS Code's secure storage. A token in the user settings is moved there automatically."
         },
         "jiraToMd.email": {
           "type": "string",

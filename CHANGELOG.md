@@ -3,6 +3,22 @@
 This file lists user-visible changes to Jira to Markdown. The project follows
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-23
+
+### Added
+
+- **Jira: Set Token** keeps the Jira token in VS Code's secure storage instead
+  of the settings. The token field hides what you type.
+
+### Changed
+
+- A token in the user settings (`jiraToMd.token`) is moved to secure storage
+  and removed from `settings.json`. Settings Sync does not copy the stored
+  token, so set it once on each computer. If the settings were synced or shared
+  before, revoke the old token in Jira and create a new one.
+- `jiraToMd.token` is deprecated and no longer synced. A token in workspace
+  settings still works.
+
 ## [1.6.3] - 2026-11-14
 
 ### Fixed
